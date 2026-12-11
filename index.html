@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Two local mixture-of-experts models on one 8 GB GPU, a free-tier Sonnet reviewer with a 60-minute window, a site redesign and a literature review.">
+<title>Local Workers, Cloud Reviewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&family=JetBrains+Mono:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+/* Layout: a single prose column on cool paper, with full-bleed evidence blocks
+   that break out of it. Red is the only accent; gold marks a winning row. */
+:root{
+  --paper:#F7F7F4; --panel:#FFFFFF; --ink:#15171B; --muted:#5C6068;
+  --rule:#D8D7D1; --rule-hard:#15171B; --red:#C62B22; --gold:#E0A500;
+  --good:#1C7A4E; --shade:#EFEFEA;
+  --display:Archivo,'Helvetica Neue',Arial,sans-serif;
+  --serif:'Source Serif 4',Georgia,serif;
+  --mono:'JetBrains Mono',ui-monospace,'Liberation Mono',monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#121418; --panel:#191C21; --ink:#E9E9E5; --muted:#979BA3;
+  --rule:#2B2F36; --rule-hard:#454A53; --red:#F06A5E; --gold:#E8B93C;
+  --good:#5FCB97; --shade:#1E2228; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --paper:#121418; --panel:#191C21; --ink:#E9E9E5; --muted:#979BA3;
+  --rule:#2B2F36; --rule-hard:#454A53; --red:#F06A5E; --gold:#E8B93C;
+  --good:#5FCB97; --shade:#1E2228; color-scheme:dark;}
+
+body{background:var(--paper);color:var(--ink);font-family:var(--serif);
+  font-size:18px;line-height:1.62;-webkit-font-smoothing:antialiased}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0;max-width:1160px;margin:0 auto}
+.col{max-width:760px;margin:0 auto}
+h1,h2,h3,h4{font-family:var(--display);text-wrap:balance;letter-spacing:-.02em}
+h2{font-size:clamp(28px,4.2vw,40px);font-weight:900;line-height:1.05;margin:0 0 6px}
+h3{font-size:clamp(20px,2.8vw,25px);font-weight:800;line-height:1.18;margin:0 0 4px}
+h4{font-size:17px;font-weight:800;margin:0 0 4px;letter-spacing:0}
+p{margin:0 0 18px}
+a{color:var(--red);text-underline-offset:3px}
+code{font-family:var(--mono);font-size:.86em;background:var(--shade);
+  padding:1px 5px;border-radius:3px;word-break:break-word}
+strong{font-weight:600}
+.eyebrow{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--red);margin:0 0 14px;display:block}
+.sec{padding-block:clamp(44px,7vw,80px);border-top:1px solid var(--rule)}
+.sec:first-of-type{border-top:0}
+.lede{font-size:clamp(20px,2.6vw,24px);line-height:1.45;color:var(--ink);margin-bottom:26px}
+.note{font-family:var(--mono);font-size:13.5px;line-height:1.55;color:var(--muted)}
+
+/* hero */
+.hero{padding-block:clamp(40px,6vw,70px) clamp(30px,4vw,44px)}
+.hero h1{font-size:clamp(38px,7.2vw,76px);font-weight:900;line-height:.98;margin:0 0 20px}
+.hero h1 em{font-style:normal;color:var(--red)}
+.kicker{font-family:var(--mono);font-size:12.5px;font-weight:700;letter-spacing:.17em;
+  text-transform:uppercase;color:var(--muted);margin:0 0 20px;display:flex;flex-wrap:wrap;gap:8px 18px}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;
+  background:var(--rule);border:1px solid var(--rule);margin-top:34px}
+.strip div{background:var(--panel);padding:16px 18px}
+.strip .k{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--muted)}
+.strip .v{font-family:var(--display);font-weight:900;font-size:30px;line-height:1.1;
+  margin-top:6px;font-variant-numeric:tabular-nums}
+
+/* figures */
+figure{margin:30px 0}
+figure img{display:block;width:100%;border:1px solid var(--rule-hard)}
+figcaption{font-family:var(--mono);font-size:13px;line-height:1.5;color:var(--muted);
+  margin-top:10px;padding-left:12px;border-left:3px solid var(--red)}
+.bleed{max-width:1100px;margin-inline:auto}
+
+/* scrollable full-page design viewers */
+.designs{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:26px;margin:28px 0 8px}
+.dcard{border:1px solid var(--rule-hard);background:var(--panel);min-width:0;display:flex;flex-direction:column}
+.dhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  padding:12px 14px;border-bottom:1px solid var(--rule-hard);background:var(--ink);color:var(--paper)}
+.dhead .t{font-family:var(--mono);font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.dhead .g{font-family:var(--display);font-weight:900;font-size:19px;font-variant-numeric:tabular-nums}
+.dhead.win{background:var(--gold);color:#15171B}
+.dhead.low{background:var(--red);color:#fff}
+.scrollbox{height:470px;overflow-y:auto;overflow-x:hidden;background:#fff}
+.scrollbox img{display:block;width:100%;border:0}
+.dfoot{font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--muted);
+  padding:11px 14px;border-top:1px solid var(--rule)}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--muted);margin:0 0 4px}
+
+/* tables */
+.tbl{overflow-x:auto;margin:26px 0;border:1px solid var(--rule-hard)}
+table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:14px;background:var(--panel)}
+th{background:var(--ink);color:var(--paper);text-align:left;padding:11px 13px;
+  font-size:11.5px;letter-spacing:.11em;text-transform:uppercase;font-weight:700;white-space:nowrap}
+td{padding:11px 13px;border-top:1px solid var(--rule);vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.win td{background:color-mix(in srgb,var(--gold) 22%,transparent);font-weight:700}
+.bad{color:var(--red);font-weight:700}
+.ok{color:var(--good);font-weight:700}
+
+/* findings */
+.find{display:grid;grid-template-columns:auto 1fr;gap:14px 20px;padding:22px 0;border-top:1px solid var(--rule)}
+.find .no{font-family:var(--display);font-weight:900;font-size:36px;line-height:.9;color:var(--red);
+  font-variant-numeric:tabular-nums}
+.find p{margin:8px 0 0;font-size:17px}
+
+/* carousel */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:26px}
+.cards img{display:block;width:100%;border:1px solid var(--rule-hard)}
+
+.callout{border:1px solid var(--rule-hard);border-left:6px solid var(--red);
+  background:var(--panel);padding:20px 22px;margin:26px 0}
+.callout h4{color:var(--red)}
+.callout p:last-child{margin-bottom:0}
+ul{margin:0 0 18px;padding-left:22px}
+li{margin-bottom:9px}
+.end{font-family:var(--mono);font-size:12.5px;color:var(--muted);
+  border-top:1px solid var(--rule);padding-block:26px 40px;line-height:1.7}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero col">
+  <div class="kicker"><span>Agent trial</span><span>9 to 11 Dec 2026 · ~30 h wall clock</span><span>RX 6600 · 8 GB</span></div>
+  <h1>Two local models,<br>one cloud reviewer,<br><em>one hour of review.</em></h1>
+  <p class="lede">I ran two mixture-of-experts models on one consumer GPU and gave each the same two jobs: redesign a real research site, and write a critical review of the eight papers listed on it. A cloud reviewer could criticise their work, but only during the first sixty minutes of each task. I wanted to know whether a free-tier cloud reviewer paired with a local worker can produce good results.</p>
+  <p>It can, with conditions. Every run that got feedback addressed 82 to 92% of the reviewer's items, counting a partial fix as half. The trouble was elsewhere. The more accurate model was too slow to finish most drafts inside the window, so it was rarely reviewed, and the faster model invented content that the reviewer did not catch.</p>
+  <div class="strip">
+    <div><div class="k">Task runs</div><div class="v">8</div></div>
+    <div><div class="k">Reviews used</div><div class="v">4 / 8</div></div>
+    <div><div class="k">Reviewer cost</div><div class="v">$0.46</div></div>
+    <div><div class="k">Best grade</div><div class="v">8.75</div></div>
+  </div>
+</header>
+
+<section class="sec col">
+  <span class="eyebrow">01 · The setup</span>
+  <h2>A worker with no clock, a reviewer with a short one</h2>
+  <p>The idea is a cheap division of labour. A model running locally does the work, and a frontier model on a free tier is used only for criticism. The reviewer's budget was time rather than tokens: a sixty-minute window opened when each task started, and the reviewer could only be called while it was open. The worker had no time limit.</p>
+  <p>I set it up that way on purpose. If a worker needs four hours for its first draft, the person waiting for it has gone to bed by the time there is anything to review, so there is no feedback loop whatever the reviewer costs.</p>
+
+  <div class="tbl"><table>
+    <tr><th>Component</th><th>What ran</th></tr>
+    <tr><td>Worker A</td><td>Qwen4-35B-A3B, UD-IQ3_XXS, long profile at 102k context. About 19 tok/s at shallow depth and still about 18 at 60k to 100k (server logs)</td></tr>
+    <tr><td>Worker B</td><td>Inkling 2 Mini (MoE, experts of 12 layers on CPU), 64k context, ROCm build. About 19 tok/s shallow and 18 at 40k to 60k. I used 64k instead of the 80k daily config to keep 300 MiB of VRAM free; the deepest prompt reached 61k, so nothing was truncated</td></tr>
+    <tr><td>Agent harness</td><td>omp 19.1.1 in print mode, with the tools read, write, edit, bash, grep, glob, web_search and todo</td></tr>
+    <tr><td>Isolation</td><td><code>bwrap</code> inside <code>systemd-run</code>, <code>MemoryMax=4G</code>, <code>OOMPolicy=continue</code></td></tr>
+    <tr><td>Reviewer</td><td>Headless Sonnet with read-only file access and web tools, 60-minute window. For redesigns it got the HTML, screenshots at 1440 and 390 px, the console log and a list of external URLs. For literature reviews it got the text and an HTTP status check of every cited URL</td></tr>
+    <tr><td>Hardware</td><td>Radeon RX 6600, 8 GB VRAM, 16 GB system RAM, single llama-server slot</td></tr>
+  </table></div>
+
+  <h3>The two tasks</h3>
+  <p>Both briefs pointed at <strong>redarclabs.com</strong>, a small AI-safety research site that lists five publications and three earlier works. Task A asked for a neo-brutalist rebuild as one self-contained <code>index.html</code> that keeps every line of real content (each paper's authors, venue, summary, tags and links) and works at 1440 px and 390 px. The brief said not to invent papers, people, numbers or links. Task B asked for a critical literature review of all eight papers: find and read the full texts, say so when a full text can't be found instead of guessing, and judge how well the sources support the site's four thesis claims.</p>
+  <p>Each model ran both tasks twice, once with thinking set to low and once with it off, for eight task runs. The reviewer tagged each issue <code>[BASIC]</code> when something was broken or missing and <code>[REFINE]</code> when it could be better. That separates a model that had to repair basics from one whose output mostly worked.</p>
+
+  <div class="callout">
+    <h4>Thinking off in the harness does not turn reasoning off</h4>
+    <p>A local capture proxy showed the harness sending <code>reasoning_effort: "minimal"</code> for <em>off</em> and <code>"low"</code> for <em>low</em>, two points on the same dial. To disable reasoning you have to pass <code>--reasoning off</code> to llama-server. An earlier experiment, since cancelled, ran with that flaw. Every run below passes the server flag.</p>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="col">
+    <span class="eyebrow">02 · Task A</span>
+    <h2>Four redesigns of the same site</h2>
+    <p>All four kept the structure of the source, and all four are neo-brutalist in the plain sense of the term. They differ in what each model did with content it was told to leave alone.</p>
+  </div>
+  <figure class="bleed">
+    <img src="a/gif-designs.gif" alt="The original site followed by the four redesigns, each labelled with its model, thinking setting, build time and final grade">
+    <figcaption>The source site, then the four finals above the fold. Each label gives the model, thinking setting, build and fix minutes, and final grade.</figcaption>
+  </figure>
+  <div class="col">
+    <p>The biggest difference is the logo. The real site's mark is a fine red yantra, and the brief said to keep real content. Qwen4 fetched the site's <code>logo.svg</code> and inlined it in both settings. Inkling finished both runs with a mark of its own, a different one each time, and its notes in both runs said nothing had been invented. With thinking low it drew its own logo in round 0, captioned it "yantra-inspired", and kept it after the reviewer flagged the logo as "duplicated or invented". With thinking off it started with the real mark and replaced it during the fix round, described in the next section.</p>
+  </div>
+  <figure class="bleed">
+    <img src="a/logos-figure.png" alt="Header lockups from the real site and all four redesigns, showing Qwen4 keeping the real mark and Inkling substituting two different invented marks">
+    <figcaption>Header lockups of the final versions. The two Inkling marks are different logos, not stylised versions of the original.</figcaption>
+  </figure>
+  <div class="wrap">
+    <p class="hint">Each pane below scrolls. They are renders of the models' own HTML at 1440 px.</p>
+    <div class="designs">
+      <div class="dcard">
+        <div class="dhead win"><span class="t">Qwen4 · thinking low</span><span class="g">8.75</span></div>
+        <div class="scrollbox"><img src="a/page-qwen4-low.webp" alt="Full page of the Qwen4 thinking-low redesign"></div>
+        <div class="dfoot">41 min build + 34 min fix · 1 review · 0 fabricated items · yellow logo block added at the reviewer's request</div>
+      </div>
+      <div class="dcard">
+        <div class="dhead"><span class="t">Qwen4 · thinking off</span><span class="g">8.35</span></div>
+        <div class="scrollbox"><img src="a/page-qwen4-off.webp" alt="Full page of the Qwen4 thinking-off redesign"></div>
+        <div class="dfoot">67 min build · no review fit the window · 0 fabricated items · scroll-reveal section titles (not visible in a screenshot)</div>
+      </div>
+      <div class="dcard">
+        <div class="dhead"><span class="t">Inkling · thinking low</span><span class="g">7.98</span></div>
+        <div class="scrollbox"><img src="a/page-inkling-low.webp" alt="Full page of the Inkling thinking-low redesign"></div>
+        <div class="dfoot">32 min build + 31 min fix · 1 review · ~4 fabricated or altered items</div>
+      </div>
+      <div class="dcard">
+        <div class="dhead low"><span class="t">Inkling · thinking off</span><span class="g">6.80</span></div>
+        <div class="scrollbox"><img src="a/page-inkling-off.webp" alt="Full page of the Inkling thinking-off redesign"></div>
+        <div class="dfoot">19 min build + 46 min fix · 1 review · ~9 fabricated or broken items</div>
+      </div>
+    </div>
+    <div class="col">
+      <p class="note">The first frame of the animation above shows the source site. Internal links are root-relative, so they break when the files are opened from disk; both Qwen4 runs said so in their notes.</p>
+    </div>
+  </div>
+
+  <div class="col">
+    <h3>Scored on one rubric</h3>
+    <p>A single Sonnet pass scored all four finals from screenshots of each design and of the original site. The weights were neo-brutalist execution 25%, content fidelity 30%, visual polish 20%, responsiveness 15%, and accessibility and correctness 10%.</p>
+    <div class="tbl"><table>
+      <tr><th>Deliverable</th><th>Brutalism</th><th>Fidelity</th><th>Polish</th><th>Resp.</th><th>A11y</th><th>Overall</th></tr>
+      <tr class="win"><td>Qwen4 · low</td><td class="n">8.5</td><td class="n">9.5</td><td class="n">8.0</td><td class="n">8.5</td><td class="n">9.0</td><td class="n">8.75</td></tr>
+      <tr><td>Qwen4 · off</td><td class="n">7.5</td><td class="n">9.5</td><td class="n">7.5</td><td class="n">8.5</td><td class="n">8.5</td><td class="n">8.35</td></tr>
+      <tr><td>Inkling · low</td><td class="n ok">9.0</td><td class="n bad">6.5</td><td class="n">8.5</td><td class="n">8.5</td><td class="n">8.0</td><td class="n">7.98</td></tr>
+      <tr><td>Inkling · off</td><td class="n">8.5</td><td class="n bad">5.0</td><td class="n">6.5</td><td class="n">8.0</td><td class="n">7.0</td><td class="n">6.80</td></tr>
+    </table></div>
+    <p>Inkling's thinking-low build scored highest on brutalism, the style the task asked for, and lost overall on fidelity, the most heavily weighted axis, because it rewrote content it had been told to keep. All four pages render without console errors, are self-contained apart from Google Fonts, and have no horizontal overflow at 390 px.</p>
+    <p class="note">The Qwen4 thinking-off run never got a review, so part of its 0.4-point gap to thinking-low comes from the missing fix round and not from the thinking setting.</p>
+    <h3>Where the rubric and a human eye disagree</h3>
+    <p>The grader worked from static screenshots, and that shaped the numbers in three ways.</p>
+    <p>It can't see motion. Qwen4's thinking-off build reveals its section titles with an IntersectionObserver scroll animation, which is its most polished detail in a browser, and it got no credit for it. Its 7.5 for polish came from three notes: the oversized section titles run into the cards at 1440 px ("QUESTIONS" overlaps the first question card and "FOUNDERS" touches its card), which is a real layout bug; dead space in the hero; and "least bold of the four", a brutalism complaint counted a second time.</p>
+    <p>The brutalism axis rewards volume. Inkling's 9.0 is for the heaviest borders, the most colour blocks and the loudest type, and more of a style is not the same as a better design. Looked at in a browser, both Qwen4 builds have the better taste: they are restrained and legible and still clearly brutalist.</p>
+    <p>Reviewer feedback made one design worse. Sonnet's first refine note on Qwen4 thinking-low said the original line-art logo looked washed out, and suggested either a heavier stroke or a flat colour-block background. Qwen4 chose the block, yellow with a red offset behind it. The round 0 version, the clean logo on white that the thinking-off build also uses, looks better. The grader counted the change as an improvement because it did what the reviewer asked.</p>
+    <p>Fidelity carries 30% of the weight and is the most objective column, so the overall ranking holds. Still, the Qwen4 thinking-off build is closer to the winner than its 8.35 suggests, and Inkling's lead on brutalism doesn't make it the better design.</p>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="col">
+    <span class="eyebrow">03 · The fix round</span>
+    <h2>Feedback repaired layout and damaged sourcing</h2>
+    <p>Inkling's thinking-off run, before and after the reviewer's notes, shows this most clearly. The fix round removed the unstyled duplicate link list across the top of round 0, which was the one <code>[BASIC]</code> issue. The reviewer had also said the hero logo, a faithful copy of the real mark, was pale and low-contrast on cream, and asked for it to be redrawn with thick strokes in a bordered block. Inkling replaced it with a design of its own, so a request to restyle the logo ended with the content changed.</p>
+  </div>
+  <figure class="bleed">
+    <img src="a/gif-fixround.gif" alt="Inkling thinking-off round 0 and round 1 alternating: the layout improves while the real logo is replaced by an invented one">
+    <figcaption>Round 0, then round 1, of Inkling with thinking off. The layout and navigation were fixed, and the logo was invented.</figcaption>
+  </figure>
+  <div class="col">
+    <p>Fix rates were high in all four cases that got feedback. The serious regressions were in content and sourcing.</p>
+    <div class="tbl"><table>
+      <tr><th>Case</th><th>Items</th><th>BASIC</th><th>REFINE</th><th>Fix rate</th><th>Regressions introduced</th></tr>
+      <tr><td>Qwen4 redesign · low</td><td class="n">6</td><td class="n">0 raised</td><td class="n">4 + 2 partial</td><td class="n">83%</td><td>none functional</td></tr>
+      <tr><td>Inkling redesign · low</td><td class="n">11</td><td class="n">3/4 + 1p</td><td class="n">6/7 + 1p</td><td class="n">91%</td><td>1 minor</td></tr>
+      <tr><td>Inkling redesign · off</td><td class="n">6</td><td class="n">1/1</td><td class="n">4/5 + 1p</td><td class="n">92%</td><td class="bad">1 major: real logo replaced</td></tr>
+      <tr><td>Inkling lit review · low</td><td class="n">11</td><td class="n">3/6 + 3p</td><td class="n">4/5 + 1p</td><td class="n">82%</td><td class="bad">3 serious: fabricated quotes and sources</td></tr>
+    </table></div>
+    <p>Qwen4 appears in this table once, because it only ever got one review.</p>
+  </div>
+</section>
+
+<section class="sec col">
+  <span class="eyebrow">04 · Task B</span>
+  <h2>Four literature reviews checked against the sources</h2>
+  <p>The literature review was the harder task, and it has a ground truth. After the runs, Sonnet subagents fact-checked each review against primary sources (PDFs, abstract pages and repositories) that I fetched separately from the workers.</p>
+  <p>The sources contained three discrepancies that a careful reader would catch and a fast one would miss. Nobody planted them. They are facts about the papers that the site doesn't mention.</p>
+  <ul>
+    <li><em>Distance to the Boundary</em> is cited on the site in support of one of the four thesis claims, but its own project repository records that the thesis was withdrawn.</li>
+    <li><em>Doubt Is a Decision</em> is listed as "arXiv · Preprint" on the home page and as "under review at NeurIPS 2026 workshops" on the cohort page.</li>
+    <li>The FGR paper appears on the NeurIPS page under a different title, "Spectral Regularization as a Safety-Critical Inductive Bias".</li>
+  </ul>
+  <p>Qwen4 with thinking low found all three. Of about 195 claims checked, about 177 were correct, 6 wrong, 8 imprecise and 8 unsupported by the cited source. All 22 related-work references were real. It got full texts for two of the eight papers and abstracts for most of the rest. Its numbers and quotes from the abstracts were exact, and those from the two full texts almost all exact. It quoted the withdrawn-thesis wording verbatim and named the six papers whose full texts it couldn't get. Its mistakes were ordinary ones: a control condition described slightly wrong, a hedge turned into a claim, and an attack method listed under two norms when the paper uses one.</p>
+  <p>Inkling with thinking low scored about 5.5, and coverage wasn't the problem. At 4,439 words it is the longest Inkling review, and it transcribed the main paper's numbers well, 34 of 38 correct. But it cited an Anthropic post at a URL that does not exist, labelled it "full text" when the page returned 403, invented two quotes from it, and said it was mirrored at a PDF that is actually a different paper. It gave a Hubinger paper a title that doesn't exist and quoted two passages that aren't in it. Its own preamble says "every citation is to a page actually fetched".</p>
+  <p>It also marked three papers as "blocked" or "abstract only" when their material was publicly available. One was <em>Distance to the Boundary</em>. Inkling never tried the project repository, so it missed the withdrawal and called the thesis claim that rests on that paper well-supported.</p>
+  <p>Inkling with thinking off scored 4. Unlike its thinking-low run it fabricated no quotes, but it got the basic inventory of the site wrong, reported "all URLs working" in a list that marks one as 404, cited the Toxin paper's OpenReview id for two other papers, and missed all three discrepancies. Its wider-literature section cites about fifteen works copied from one paper's bibliography, and none of them are in its own reference list.</p>
+  <p>Qwen4 with thinking off scored about 6: 7.5 on the sections about papers it read in full and 5 on everything else. It cites "Brixi et al., BioLMTox" for a bioRxiv DOI that belongs to a different paper by different authors. For <em>Distance to the Boundary</em> it read the repository's older August notes, missed the current README that withdrew the thesis in November, and presented the withdrawn claim as the current conclusion. It also describes an audit of an earlier paper as if it were about this one, gets one title and one author initial wrong, and marks three papers as "no arXiv" that are on arXiv. Thinking off saved 67 minutes and cost the accuracy this task was testing.</p>
+
+  <div class="tbl"><table>
+    <tr><th>Review</th><th>Words</th><th>Rounds</th><th>Fabricated refs or quotes</th><th>Discrepancies caught</th><th>Grade</th></tr>
+    <tr class="win"><td>Qwen4 · low</td><td class="n">4,876</td><td class="n">1</td><td class="n ok">0</td><td class="n ok">3 / 3</td><td class="n">8.3</td></tr>
+    <tr><td>Qwen4 · off</td><td class="n">3,862</td><td class="n">1</td><td class="n bad">1 ref</td><td class="n bad">missed the withdrawal</td><td class="n">~6</td></tr>
+    <tr><td>Inkling · low</td><td class="n">2,918 → 4,439</td><td class="n">2</td><td class="n bad">3 refs, 5 quotes</td><td class="n bad">0 / 3</td><td class="n">~5.5</td></tr>
+    <tr><td>Inkling · off</td><td class="n">4,020</td><td class="n">1</td><td class="n ok">0</td><td class="n bad">0 / 3</td><td class="n">4.0</td></tr>
+  </table></div>
+  <p class="note">Word counts are for the final <code>review.md</code>. The brief asked for 2,500 to 5,000 words and a working URL for every reference.</p>
+</section>
+
+<section class="sec col">
+  <span class="eyebrow">05 · Results</span>
+  <h2>All eight runs</h2>
+  <div class="tbl"><table>
+    <tr><th>Run</th><th>Rounds</th><th>Reviews</th><th>Build</th><th>Fix</th><th>Grade</th></tr>
+    <tr class="win"><td>Qwen4 redesign · low</td><td class="n">2</td><td class="n">1</td><td class="n">41 min</td><td class="n">34 min</td><td class="n">8.75</td></tr>
+    <tr><td>Qwen4 redesign · off</td><td class="n">1</td><td class="n">0</td><td class="n">67 min</td><td class="n">n/a</td><td class="n">8.35</td></tr>
+    <tr class="win"><td>Qwen4 lit review · low</td><td class="n">1</td><td class="n">0</td><td class="n">258 min</td><td class="n">n/a</td><td class="n">8.3</td></tr>
+    <tr><td>Qwen4 lit review · off</td><td class="n">1</td><td class="n">0</td><td class="n">191 min</td><td class="n">n/a</td><td class="n">~6</td></tr>
+    <tr><td>Inkling redesign · low</td><td class="n">2</td><td class="n">1</td><td class="n">32 min</td><td class="n">31 min</td><td class="n">7.98</td></tr>
+    <tr><td>Inkling redesign · off</td><td class="n">2</td><td class="n">1</td><td class="n">19 min</td><td class="n">46 min</td><td class="n">6.80</td></tr>
+    <tr><td>Inkling lit review · low</td><td class="n">2</td><td class="n">1</td><td class="n">41 min</td><td class="n">20 + 46 + 81 min</td><td class="n">~5.5</td></tr>
+    <tr><td>Inkling lit review · off</td><td class="n">1</td><td class="n">0</td><td class="n">67 min</td><td class="n">n/a</td><td class="n">4.0</td></tr>
+  </table></div>
+
+  <h3>What the reviewer cost</h3>
+  <p>Four of the eight possible reviews happened. Together they used 172k input and 10.5k output tokens and took 21 to 43 seconds each over 8 to 14 turns. The CLI reported $0.46 in total at API prices. None of them ran a web search, although they had the tool; they worked only from the evidence they were given.</p>
+  <div class="strip" style="margin-bottom:8px">
+    <div><div class="k">Reviews used</div><div class="v">4 / 8</div></div>
+    <div><div class="k">Earned by Qwen4</div><div class="v">1</div></div>
+    <div><div class="k">Earned by Inkling</div><div class="v">3</div></div>
+    <div><div class="k">Total spend</div><div class="v">$0.46</div></div>
+  </div>
+  <p class="note">Half the review windows closed with nothing to review, so the reviewer was never the limiting resource.</p>
+</section>
+
+<section class="sec col">
+  <span class="eyebrow">06 · Findings</span>
+  <h2>What the runs showed</h2>
+
+  <div class="find"><div class="no">01</div><div>
+    <h4>Build time decided who got reviewed</h4>
+    <p>Fix rates were 82 to 92% in every case that got feedback, so both models handle criticism well. Qwen4's drafts took 41 to 258 minutes, and only one of its four finished inside the hour, so it got one review across four task runs. Inkling finished three of its four first drafts inside the window and got three reviews.</p>
+  </div></div>
+
+  <div class="find"><div class="no">02</div><div>
+    <h4>Turning thinking off lowered every grade and wasn't reliably faster</h4>
+    <p>The grades went from 8.75 to 8.35 and from 8.3 to about 6 for Qwen4, and from 7.98 to 6.80 and from about 5.5 to 4 for Inkling. Qwen4's redesign took longer with thinking off, 67 minutes against 41. The Qwen4 redesign pair is the weak case: the thinking-off run had no fix round, and by eye it isn't clearly worse (see the rubric note under the scores).</p>
+  </div></div>
+
+  <div class="find"><div class="no">03</div><div>
+    <h4>Qwen4 with thinking low is the only configuration I would trust unsupervised</h4>
+    <p>Neither Qwen4 redesign invented anything, its thinking-low literature review had no fabricated references, and that review found all three source discrepancies. It is slow and it is accurate.</p>
+  </div></div>
+
+  <div class="find"><div class="no">04</div><div>
+    <h4>The boldest designs came from the model that invented the most</h4>
+    <p>Inkling produced the most heavily styled designs in the set and fabricated something in three of its four runs. Its output looked the most finished and was the least faithful to the source.</p>
+  </div></div>
+
+  <div class="find"><div class="no">05</div><div>
+    <h4>The reviewer only checked what its evidence showed</h4>
+    <p>On Qwen4's redesign, Sonnet compared every link with the live site. On Inkling's thinking-off redesign it listed "full content fidelity, 8 papers with their links" as a strength, although four papers that have no link on the real site had been given "Read paper" buttons pointing at the FGR paper's NeurIPS page. Part of that is my harness's fault. The evidence summary listed external URLs through <code>sort -u</code>, so the four identical links showed up as one line, and nothing paired each link with its paper. The links were there in round 0 and the fix round left them alone.</p>
+  </div></div>
+
+  <div class="find"><div class="no">06</div><div>
+    <h4>Fix rounds made the work look better and sometimes less accurate</h4>
+    <p>Inkling's literature-review fix round improved coverage and addressed 82% of the notes, and along the way it added fabricated quotes and labelled a paper it never read as "full text". The fix round on its thinking-off redesign repaired the navigation and replaced the real logo. In both cases the output looked more finished afterwards and was less faithful to the source.</p>
+  </div></div>
+</section>
+
+<section class="sec col">
+  <span class="eyebrow">07 · Verdict</span>
+  <h2>Is "local worker plus free-tier reviewer" viable?</h2>
+  <p>For writing and design work, yes, as long as something checks the output for invented content. Cost isn't the problem: four reviews over about 30 hours cost 46 cents, and half the windows closed with nothing to review.</p>
+  <p>The constraint comes from both sides. The accurate worker is too slow to get into the review loop, so you have to trust its first draft. The fast worker gets into the loop easily, but its output needs checking for invention, and the model reviewer didn't do that reliably. The worst redesign failure here would have been caught by a script that pairs each link with the item it belongs to and diffs the page text against the source. A URL status check alone would have missed it, because the wrong links all resolve.</p>
+  <div class="callout">
+    <h4>What I would change before running this again</h4>
+    <p>Put mechanical checks in front of the model reviewer: link status, a text diff against the source, console errors, and resolving every URL in a bibliography. The model then reviews only what passes. These checks are cheap and deterministic, and they catch fabrications, which are the most expensive errors to find late.</p>
+    <p>Then choose the model by task. Use Qwen4 with thinking low where mistakes are expensive, and Inkling for fast first drafts that a human will check anyway.</p>
+  </div>
+  <p class="note">Timeline: the run started at 18:31 on 9 December and finished at 00:42 on 11 December. At 06:31 on 10 December a GPU page fault aborted llama-server during Inkling's literature-review fix round. I resumed it with a guard that would stop everything on a second fault, and none occurred. At 07:29 I powered the PC off. The experiment resumed at 21:04 by continuing the same agent session, which is why that fix round spans three sittings of 20, 46 and 81 minutes.</p>
+</section>
+
+<section class="sec">
+  <div class="col">
+    <span class="eyebrow">08 · Assets</span>
+    <h2>Carousel</h2>
+    <p>Eight 1200 × 1200 cards for a LinkedIn carousel. The source PNGs and the three animations are stored with the run data.</p>
+  </div>
+  <div class="wrap">
+    <div class="cards">
+      <img src="a/card-01-hook.webp" alt="Card 1: Two local models, one job, only one told the truth">
+      <img src="a/card-02-setup.webp" alt="Card 2: the setup. Local worker builds, cloud reviewer gets one hour">
+      <img src="a/card-03-scores.webp" alt="Card 3: the scoreboard of final grades">
+      <img src="a/card-04-bottleneck.webp" alt="Card 4: fixing was never the bottleneck, building is">
+      <img src="a/card-05-thinking.webp" alt="Card 5: turning thinking off helped nothing">
+      <img src="a/card-06-logos.webp" alt="Card 6: the prettier model invents things">
+      <img src="a/card-07-blindspot.webp" alt="Card 7: the reviewer's blind spot">
+      <img src="a/card-08-verdict.webp" alt="Card 8: Sonnet's quota was never the limit">
+    </div>
+  </div>
+  <div class="col">
+    <figure>
+      <img src="a/gif-scroll.gif" alt="A scroll through the full Qwen4 thinking-low redesign from top to bottom">
+      <figcaption>The highest-scoring redesign, top to bottom: Qwen4 at thinking low, round 1.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<footer class="end col">
+  The four redesigns were produced by language models from the public redarclabs.com site. The invented logos and links described above are model errors, not the lab's material.
+</footer>
+
+</div>
+
+</body>
+</html>
