@@ -140,13 +140,13 @@ code{
 }
 .hero h1{
   font-size:clamp(33px,5.6vw,64px);
-  line-height:.98;
+  line-height:1.06;
   margin:0 0 22px;
 }
 .hero h1 em{
   font-style:normal;
-  background:var(--yellow);
-  padding:0 8px;
+  background:linear-gradient(transparent 14%, var(--yellow) 14%, var(--yellow) 94%, transparent 94%);
+  padding:0 .12em;
   box-decoration-break:clone;
   -webkit-box-decoration-break:clone;
 }
@@ -449,7 +449,7 @@ th.n{text-align:right}
 
 <header class="hero">
   <div class="hero-main">
-    <h1>Two local models,<br>one cloud reviewer,<br><em>a 60-minute window to use it.</em></h1>
+    <h1>Two local models,<br>one cloud reviewer,<br><em>a 60-minute window to use&nbsp;it.</em></h1>
     <div class="hero-viz">
       <div class="viz-frame">
         <canvas id="hero-chart" role="img" aria-label="3D bar chart of final grades across the eight task runs in four paired groups, yellow Qwen4 then cream Inkling. Redesign low: 8.75 and 7.98. Redesign off: 8.35 and 6.80. Literature review low: 8.3 and 5.5. Literature review off: 6.0 and 4.0."></canvas>
